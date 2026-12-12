@@ -631,6 +631,9 @@ def analyze_coupling(tree: ast.AST, filename: str) -> dict[str, Any]:
 
 def _needs_scope_resolution(tree):
     """Older native analyzers need Python's lexical proof for these cases."""
+    # rustpython-parser cannot parse PEP 810 `lazy` and returns an empty result.
+    if any(getattr(node, "is_lazy", 0) for node in ast.walk(tree)):
+        return True
     classes = [node for node in ast.walk(tree) if isinstance(node, ast.ClassDef)]
     names = {node.name for node in classes}
     if len(names) != len(classes) or any(node not in tree.body for node in classes):

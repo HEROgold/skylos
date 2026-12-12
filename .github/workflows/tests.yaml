@@ -177,6 +177,8 @@ jobs:
         run: |
           mkdir -p /tmp/skylos-python315-syntax
           cat > /tmp/skylos-python315-syntax/example.py <<'PY'
+          lazy import readline
+
           def flatten(chunks):
               return [*chunk for chunk in chunks]
 
@@ -199,7 +201,27 @@ jobs:
           unused = {finding["name"] for finding in report.get("unused_functions", [])}
           assert "stale_helper" in unused, report
           assert "flatten" not in unused, report
+          unused_imports = {finding["name"] for finding in report.get("unused_imports", [])}
+          assert "readline" in unused_imports, report
           PY
+
+  test_py315:
+    name: test-py315
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@e4db8464a088ece1b920f60402e813ea4de65b8f # v4
+
+      # Tests for syntax only Python 3.15 parses, such as PEP 810 lazy imports.
+      - name: Run Python 3.15 syntax tests
+        run: |
+          uv python install 3.15
+          uv venv --python 3.15
+          uv pip install --python .venv/bin/python -e . pytest
+          .venv/bin/python -m pytest -q test/test_lazy_imports.py
 
   image_action_smoke:
     name: action-image-smoke
@@ -265,7 +287,7 @@ jobs:
   test:
     name: test
     runs-on: ubuntu-latest
-    needs: [test_matrix, docker_smoke, windows_verify]
+    needs: [test_matrix, docker_smoke, windows_verify, test_py315]
     if: ${{ always() }}
 
     steps:
@@ -273,9 +295,11 @@ jobs:
         run: |
           if [ "${{ needs.test_matrix.result }}" != "success" ] ||
              [ "${{ needs.docker_smoke.result }}" != "success" ] ||
-             [ "${{ needs.windows_verify.result }}" != "success" ]; then
+             [ "${{ needs.windows_verify.result }}" != "success" ] ||
+             [ "${{ needs.test_py315.result }}" != "success" ]; then
             echo "test_matrix result: ${{ needs.test_matrix.result }}"
             echo "docker_smoke result: ${{ needs.docker_smoke.result }}"
             echo "windows_verify result: ${{ needs.windows_verify.result }}"
+            echo "test_py315 result: ${{ needs.test_py315.result }}"
             exit 1
           fi

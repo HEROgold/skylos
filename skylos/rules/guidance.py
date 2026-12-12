@@ -836,6 +836,9 @@ RULE_FIXES: dict[str, dict[str, str]] = {
     "SKY-L047": {
         "default": "Remove the repeated test, or change it to cover the case its name describes."
     },
+    "SKY-L048": {
+        "default": "Move the lazy import to module level, outside any try block, or drop `lazy`; `lazy from m import *` must name what it imports."
+    },
     "SKY-P401": {
         "default": "Read in bounded chunks, or check the size before reading everything."
     },

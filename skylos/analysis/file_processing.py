@@ -52,6 +52,7 @@ from skylos.rules.quality.logic import (
 )
 from skylos.rules.quality.nesting import NestingRule
 from skylos.rules.quality.performance import PerformanceRule
+from skylos.rules.quality.lazy_import_placement import LazyImportPlacementRule
 from skylos.rules.quality.practices import (
     FrameworkPracticeRule,
     TypeAnnotationPracticeRule,
@@ -193,6 +194,7 @@ LINTER_RULE_NODE_TYPES = {
     AlwaysTrueAssertionRule: (ast.Module,),
     UncheckedTestResultRule: (ast.Module,),
     DuplicateTestRule: (ast.Module,),
+    LazyImportPlacementRule: (ast.Module,),
     DangerousCallsRule: (ast.Module, ast.Import, ast.ImportFrom, ast.Assign, ast.Call),
 }
 
@@ -282,6 +284,7 @@ def _build_builtin_quality_rules(cfg: dict) -> list:
         ("SKY-L045", AlwaysTrueAssertionRule),
         ("SKY-L046", UncheckedTestResultRule),
         ("SKY-L047", DuplicateTestRule),
+        ("SKY-L048", LazyImportPlacementRule),
     ]
 
     q_rules = [factory() for rule_id, factory in specs if _enabled(cfg, rule_id)]

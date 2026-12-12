@@ -264,6 +264,7 @@ STANDARD_REFS: dict[str, list[str]] = {
     "SKY-L045": ["Python assert statement", "Python truth value testing"],
     "SKY-L046": ["pytest assertion checks"],
     "SKY-L047": ["pytest test collection", "unittest test methods"],
+    "SKY-L048": ["PEP 810 explicit lazy imports"],
     "SKY-Q405": ["ESLint no-async-promise-executor"],
     "SKY-Q406": ["Array.forEach callback return semantics"],
     "SKY-Q407": ["Promise.all and Array.map result handling"],

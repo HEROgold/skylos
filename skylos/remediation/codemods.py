@@ -6,6 +6,11 @@ import libcst as cst
 from libcst.helpers import get_full_name_for_node
 from libcst.metadata import PositionProvider, WhitespaceInclusivePositionProvider
 
+# libcst 1.9 parses PEP 810 `lazy` statements into LazyImport / LazyImportFrom,
+# which carry the same fields as Import / ImportFrom.
+_IMPORTS = (cst.Import, getattr(cst, "LazyImport", cst.Import))
+_IMPORT_FROMS = (cst.ImportFrom, getattr(cst, "LazyImportFrom", cst.ImportFrom))
+
 
 class _CommentOutBlock(cst.CSTTransformer):
     METADATA_DEPENDENCIES = (PositionProvider, WhitespaceInclusivePositionProvider)
@@ -161,7 +166,7 @@ class _CommentOutImportAtLine(_CommentOutBlock):
 
         stmt = updated.body[0]
 
-        if isinstance(stmt, cst.Import):
+        if isinstance(stmt, _IMPORTS):
             kept, removed = self._split_aliases(stmt.names, head="", is_from=False)
             if not removed:
                 return updated
@@ -177,7 +182,7 @@ class _CommentOutImportAtLine(_CommentOutBlock):
                 new_line, f"{self.marker}: {removed_txt}"
             )
 
-        if isinstance(stmt, cst.ImportFrom):
+        if isinstance(stmt, _IMPORT_FROMS):
             if isinstance(stmt.names, cst.ImportStar):
                 return updated
 
@@ -243,7 +248,7 @@ def _is_plain_dotted_import(alias: cst.ImportAlias):
 
 def _with_names(stmt: cst.Import | cst.ImportFrom, names: list[cst.ImportAlias]):
     """Replace the imported names, dropping a final comma outside parentheses."""
-    if isinstance(stmt, cst.Import) or stmt.lpar is None:
+    if isinstance(stmt, _IMPORTS) or stmt.lpar is None:
         last = names[-1].with_changes(comma=cst.MaybeSentinel.DEFAULT)
         names = [*names[:-1], last]
     return stmt.with_changes(names=tuple(names))
@@ -300,6 +305,9 @@ class _RemoveImportAtLine(cst.CSTTransformer):
         if not kept:
             return cst.RemoveFromParent()
         return _with_names(updated, kept)
+
+    leave_LazyImport = leave_Import
+    leave_LazyImportFrom = leave_ImportFrom
 
 
 class _RemoveFunctionAtLine(cst.CSTTransformer):

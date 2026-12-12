@@ -281,6 +281,7 @@ RULE_DOCS_ANCHORS = {
     "SKY-L045": "sky-l045--test-assertion-always-true",
     "SKY-L046": "sky-l046--test-result-never-checked",
     "SKY-L047": "sky-l047--duplicate-test",
+    "SKY-L048": "sky-l048--lazy-import-python-rejects",
     "SKY-P401": "sky-p401--memory-load",
     "SKY-P402": "sky-p402--pandas-memory-risk",
     "SKY-P403": "sky-p403--nested-loop",

@@ -552,6 +552,13 @@ _RULES = (
         "SKY-L047", "Duplicate test", "quality", "LOW", finding_type="review"
     ),
     RuleCatalogEntry(
+        "SKY-L048",
+        "Lazy import Python rejects",
+        "quality",
+        "HIGH",
+        finding_type="defect",
+    ),
+    RuleCatalogEntry(
         "SKY-P401", "Potential unbounded read", "quality", finding_type="advice"
     ),
     RuleCatalogEntry(

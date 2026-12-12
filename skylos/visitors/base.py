@@ -1149,6 +1149,9 @@ class Definition:
 
 
 class Visitor(ast.NodeVisitor):
+    # Imports Python defers until first read (PEP 810); set per module.
+    _deferred_imports: frozenset[ast.stmt] = frozenset()
+
     def __init__(self, mod: str, file: Union[Path, str]) -> None:
         self.mod = mod
         self.file = file
@@ -1370,9 +1373,11 @@ class Visitor(ast.NodeVisitor):
             self.reverse_call_graph[name].add(self._current_function_qname)
 
     def visit_Module(self, node: ast.Module) -> None:
+        from skylos.analysis.lazy_imports import lazy_import_facts
         from skylos.rules.quality._protocols import type_checking_function_ids
         from skylos.visitors.typing_protocols import typing_protocol_bases
 
+        self._deferred_imports = lazy_import_facts(node).deferred
         self._typing_protocol_bases = typing_protocol_bases(node, self.file)
 
         namespace_modules = {"inspect", "sys", "builtins"}
@@ -1815,7 +1820,11 @@ class Visitor(ast.NodeVisitor):
                     getattr(node, "end_lineno", line),
                 },
             )
-            if full in _IMPORT_EFFECT_STDLIB_MODULES:
+            # A deferred import nobody reads never loads, so it has no effect.
+            if (
+                full in _IMPORT_EFFECT_STDLIB_MODULES
+                and node not in self._deferred_imports
+            ):
                 scope = self._current_function_qname
                 if alias_name in self._global_names:
                     scope = None
@@ -2971,7 +2980,7 @@ class Visitor(ast.NodeVisitor):
         ):
             return True
         if (
-            name_simple == "__all__"
+            name_simple in {"__all__", "__lazy_modules__"}
             and not self.current_function_scope
             and not self.cls
         ):

@@ -127,6 +127,26 @@ def _absolute_from_module(
     return f"{base}.{node.module}" if node.module and base else node.module or base
 
 
+def _deferred_import_lines(tree: ast.AST | None) -> frozenset[int]:
+    """Lines of imports that do not load while their module imports (PEP 810).
+
+    They cannot take part in an import-time cycle, but they are still
+    dependencies, so only the circular graph skips them.
+    """
+    from skylos.analysis.lazy_imports import lazy_import_facts
+
+    facts = lazy_import_facts(tree)
+    return frozenset(
+        node.lineno for node in facts.deferred if not facts.loads_at_import(node)
+    )
+
+
+def _module_tree(file_path: str) -> ast.AST | None:
+    from skylos.analysis.ast_cache import MODE_REPLACE, load_python_module
+
+    return load_python_module(Path(file_path), MODE_REPLACE)[1]
+
+
 CIRCULAR_DEPENDENCY_SEVERITY = "LOW"
 
 
@@ -159,10 +179,17 @@ class CircularDependency:
 
 
 class DependencyGraphBuilder(ast.NodeVisitor):
-    def __init__(self, module_name: str, file_path: str, known_modules: Set[str]):
+    def __init__(
+        self,
+        module_name: str,
+        file_path: str,
+        known_modules: Set[str],
+        deferred_lines: frozenset[int] = frozenset(),
+    ):
         self.module_name = module_name
         self.file_path = file_path
         self.known_modules = known_modules
+        self.deferred_lines = deferred_lines
         self.dependencies: List[ModuleDependency] = []
         self.architecture_dependencies: List[ModuleDependency] = []
         self.architecture_imports: list[ModuleDependency] = []
@@ -191,6 +218,8 @@ class DependencyGraphBuilder(ast.NodeVisitor):
         circular_targets = _circular_import_targets(
             self.module_name, module, names, targets
         )
+        if line in self.deferred_lines:
+            circular_targets = {}
         for graph, graph_targets in (
             (self.dependencies, circular_targets),
             (self.architecture_dependencies, architecture_targets),
@@ -232,6 +261,12 @@ class CircularDependencyAnalyzer:
             self.known_modules.update(_known_module_names(module_name))
 
         for module_name, raw_imports in raw_imports_by_module.items():
+            file_path = self.modules.get(module_name)
+            deferred_lines = (
+                _deferred_import_lines(_module_tree(file_path))
+                if file_path
+                else frozenset()
+            )
             for import_module, line, import_type, names in raw_imports:
                 targets = _import_targets(
                     import_module, import_type, names, self.known_modules
@@ -242,6 +277,8 @@ class CircularDependencyAnalyzer:
                 circular_targets = _circular_import_targets(
                     module_name, import_module, names, targets
                 )
+                if line in deferred_lines:
+                    circular_targets = {}
                 for target, target_names in circular_targets.items():
                     dep = ModuleDependency(
                         from_module=module_name,
@@ -272,7 +309,10 @@ class CircularDependencyAnalyzer:
         for module_name, file_path in self.modules.items():
             if module_name in trees:
                 builder = DependencyGraphBuilder(
-                    module_name, file_path, self.known_modules
+                    module_name,
+                    file_path,
+                    self.known_modules,
+                    _deferred_import_lines(trees[module_name]),
                 )
                 builder.visit(trees[module_name])
 

@@ -37,6 +37,7 @@ Rule IDs use a stable public prefix:
 | Full audit | `skylos . -a`; enables security, secrets, dependency, quality, and AI-defect checks in addition to dead code. |
 | Generated files | Django migrations, `static/**/lib/**`, `*.min.js`, `*.min.css` and JS/CSS files that open with a vendored-library licence banner. Skipped by default with a one-line count; migrations are still parsed for references and keep security and secret findings. Scan them with `--include-generated` or `[tool.skylos] include_generated = true`. |
 | Architecture linting | `skylos lint` checks module import cycles and configured import layers in Python, TypeScript, and JavaScript, plus sibling-package cycles in Python. |
+| Lazy import (Python) | An import whose module Python loads later than the import statement runs. A `lazy import` / `lazy from ... import` statement (Python 3.15+, PEP 810), or a module-level import of a module named in `__lazy_modules__`, loads on the first read of the bound name. A function-local import loads each time the function runs. A plain module-level import is eager. |
 | Dead code | Unused functions, classes, imports, variables, parameters, files, unnecessary exports, and unreachable code. |
 | Security / danger | Potentially exploitable code paths such as injection, SSRF, path traversal, weak crypto, unsafe deserialization, and CI/CD supply-chain risk. |
 | Secrets | Hardcoded credentials, tokens, API keys, and client-side exposure of server-only values. |
@@ -2310,6 +2311,13 @@ Like Python cycles, JS/TS cycles appear on every scan unless
 `check_circular = false`. SKY-Q414 covers unresolved imports and JS/TS
 SKY-CIRC covers import cycles. Unlike Knip, Skylos reports each cyclic group
 of files once rather than every cycle in it.
+
+In Python 3.15+, a lazy import (`lazy import`, `lazy from ... import`, or an
+import of a module named in a literal `__lazy_modules__`) is a SKY-CIRC edge
+only when its module reads the bound name while importing: in top-level
+statements, class bodies, decorators, default values or base classes, but not
+in annotations or function bodies. Architecture layers (SKY-Q805, SKY-Q807)
+still count every lazy import.
 
 T101/T102 report missing public-signature annotations required by an applicable
 declared mypy policy. `strict` and `disallow_untyped_defs` require complete
